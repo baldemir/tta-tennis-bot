@@ -25,5 +25,7 @@ export const config = {
   // Tried in order; the first time with any free court is booked.
   startTimes: ['20:00', '21:00'],
   durationMinutes: 60,
+  // Heating added to every booking: HALF_HEATING (Yarım Isıtma), FULL_HEATING (Tam Isıtma) or NONE.
+  heating: (process.env.TTA_HEATING || 'FULL_HEATING') as 'HALF_HEATING' | 'FULL_HEATING' | 'NONE',
   preference: 'INDOOR' as const,
 };

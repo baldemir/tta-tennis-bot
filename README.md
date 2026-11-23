@@ -1,6 +1,6 @@
 # TTA tennis booking bot
 
-Configuration: **indoor**, 20:00–21:00 Europe/Istanbul (falls back to 21:00–22:00 if no indoor court is free at 20:00), **3 calendar days ahead**, **Tuesdays and Thursdays only** (the bot runs daily at 00:01 Turkey time, but only acts on Saturday and Monday nights, when the target date is a Tuesday or Thursday). CENTER first, then KAPALI 10–14 (based on the returned courts list). **Lighting enabled**, **2 players**.
+Configuration: **indoor**, 20:00–21:00 Europe/Istanbul (falls back to 21:00–22:00 if no indoor court is free at 20:00), **3 calendar days ahead**, **Tuesdays and Thursdays only** (the bot runs daily at 00:01 Turkey time, but only acts on Saturday and Monday nights, when the target date is a Tuesday or Thursday). CENTER first, then KAPALI 10–14 (based on the returned courts list). **Lighting and full heating (Tam Isıtma) enabled**, **2 players**.
 
 ## Setup
 
@@ -26,9 +26,9 @@ npm run schedule  # persistent scheduler at 00:01 Europe/Istanbul
 
 Only use `npm run run` when a reservation is actually intended. The service attempts at 00:01 and, if no slot was found, keeps retrying every 30 minutes until 23:31 that day. Each retry is skipped if a booking request was already sent for that date (the guard file exists), so it never double-books; it also does not retry after an unconfirmed POST. Run it as one supervised PM2 process or another reliable service. The scheduled job does not need an OS cron entry.
 
-**Important:** Only HTTP 200 is considered success. HTTP 201/204, 4xx/5xx, network errors and timeouts are **not confirmed**. Since the reservation POST may have succeeded even if its response was lost, the bot **does not automatically retry**. A single `state/YYYY-MM-DD.json` guard per date is written before POST (so 20:00 and 21:00 can never both be booked); if anything goes wrong, check the booking on the website before removing the guard. A 200 may still mean further payment or checkout steps are necessary. No response body is parsed yet, but every booking response (status, headers minus cookies, body, and the request sent) is saved to `state/responses/<date>-<time>-<timestamp>.json` (git-ignored, mode 600, may contain personal data) so success detection can later be based on the real response.
+**Important:** Only HTTP 200 or 201 is considered success (the API answers 201 with status `CONFIRMED`). Other 2xx codes, 4xx/5xx, network errors and timeouts are **not confirmed**. Since the reservation POST may have succeeded even if its response was lost, the bot **does not automatically retry**. A single `state/YYYY-MM-DD.json` guard per date is written before POST (so 20:00 and 21:00 can never both be booked); if anything goes wrong, check the booking on the website before removing the guard. A 200 may still mean further payment or checkout steps are necessary. No response body is parsed yet, but every booking response (status, headers minus cookies, body, and the request sent) is saved to `state/responses/<date>-<time>-<timestamp>.json` (git-ignored, mode 600, may contain personal data) so success detection can later be based on the real response.
 
-Price is computed from court hourly_price * 1 hour + lighting feature price from `/courts/`, currently 1200 + 200 = 1400 TRY according to your example. The backend remains authoritative about final charges. Unknown or missing lighting features cause a safe failure.
+Price is computed from court hourly_price * 1 hour + heating + lighting feature prices from `/courts/`, currently 1200 + 900 (Tam Isıtma) + 200 = 2300 TRY. Set `TTA_HEATING` to `HALF_HEATING` (450 TRY) or `NONE` to change heating. The price is paid from the TTA wallet: with a low balance the API answers HTTP 400 `INSUFFICIENT_WALLET_BALANCE` and nothing is booked. The backend remains authoritative about final charges. Missing lighting or heating features cause a safe failure.
 
 **Security:** The token pasted into the conversation was exposed. Revoke it if possible, create a fresh token and keep it in `.env`. Tokens are refreshed automatically (see below). The request may also be subject to site booking rules/limits; the calendar check alone cannot guarantee booking eligibility.
 
@@ -55,3 +55,16 @@ Getting the seed:
 3. **Close the window without logging out.** Logging out, or that browser session refreshing with the same token, can invalidate the bot's session.
 
 The bot refreshes when the access token is within 5 minutes of expiry, retries a GET once after a 401, and also refreshes on non-booking days to keep the session alive. If the refresh token itself is rejected you get a ❌ Slack message; repeat the steps above with a new seed (a changed `TTA_REFRESH_TOKEN` automatically replaces `state/tokens.json`) and restart the service. Don't run `npm run run` while the scheduler is running: two processes refreshing at once can invalidate each other.
+
+## Server deployment (OS cron)
+
+Runs on your server (`ssh -p <port> root@<server>`) in `/root/tta`, server timezone Europe/Istanbul.
+
+- Node: Ubuntu 16.04 has glibc 2.23, too old for official Node builds. Node 24 (`linux-x64-glibc-217` from unofficial-builds.nodejs.org) is in `/root/.local/node`.
+- Cron: `deploy/crontab.txt` is installed in root's crontab. Each entry calls `deploy/cron-run.sh`, which uses `flock` so runs never overlap. All attempts except 23:31 pass `--not-last`.
+- DNS: the server's resolver takes 5 s to give up on IPv6 (AAAA) lookups, so `src/ipv4.ts` makes the bot resolve IPv4 only.
+- Log: `/root/tta/state/cron.log`.
+- Skip a date: create `state/YYYY-MM-DD.json` on the server (the same guard the bot writes before a POST).
+- Deploy code changes: `rsync -az -e 'ssh -p <port>' --exclude node_modules --exclude .git --exclude state --exclude .env ./ root@<server>:/root/tta/`
+
+The server owns the rotating refresh token in `state/tokens.json`. Do not run the bot locally while the server is live: a local refresh rotates the token and logs the server out.

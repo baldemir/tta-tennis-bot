@@ -1,3 +1,4 @@
+import './ipv4.js';
 import { existsSync } from 'node:fs';
 import { mkdir, open, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -54,12 +55,12 @@ export async function runBot({ isLastAttempt = true } = {}) {
     const slot: Slot = { courtId: court.id, date, startTime, durationMinutes: config.durationMinutes };
     const payload = buildReservationPayload(court, slot);
     if (config.dryRun) {
-      console.log(`DRY_RUN: would book ${court.name}, ${payload.start_time} -> ${payload.end_time}, price ${payload.price} TRY, lighting included; no POST sent.`);
+      console.log(`DRY_RUN: would book ${court.name}, ${payload.start_time} -> ${payload.end_time}, price ${payload.price} TRY, lighting + heating=${config.heating}; no POST sent.`);
       await notify(`:information_source: TTA: would book ${court.name} on ${date} ${startTime}, ${payload.price} TRY. No booking sent.`);
       return;
     }
     // Atomic file guard survives process restarts. One guard per date, so a rerun can never book
-    // the fallback time after an earlier attempt. If POST times out or returns a non-200,
+    // the fallback time after an earlier attempt. If POST times out or returns anything but 200/201,
     // inspect the reservation on the website before manually removing the guard.
     await mkdir('state', { recursive: true });
     let handle;
@@ -72,8 +73,8 @@ export async function runBot({ isLastAttempt = true } = {}) {
     await handle.close();
     postSent = true;
     await createReservation(court, slot);
-    await writeFile(marker, JSON.stringify({ date, startTime, court: court.name, status: 'HTTP_200', recordedAt: new Date().toISOString() }, null, 2));
-    console.log(`HTTP 200: reservation submitted for ${court.name}. Check website for final booking/payment state.`);
+    await writeFile(marker, JSON.stringify({ date, startTime, court: court.name, status: 'BOOKED', recordedAt: new Date().toISOString() }, null, 2));
+    console.log(`HTTP 200/201: reservation submitted for ${court.name}. Check website for final booking/payment state.`);
     await notify(`:white_check_mark: TTA: booked ${court.name} on ${date} ${startTime}, ${payload.price} TRY. Check the website for final booking/payment state.`);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -84,4 +85,6 @@ export async function runBot({ isLastAttempt = true } = {}) {
   } finally { running = false; }
 }
 
-if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) await runBot();
+// CLI / OS cron entry. Pass --not-last for every attempt except the final one of the day, so
+// "no slot" is only reported to Slack once. Without the flag a run counts as the last attempt.
+if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) await runBot({ isLastAttempt: !process.argv.includes('--not-last') });

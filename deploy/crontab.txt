@@ -1,0 +1,4 @@
+# TTA booking bot. Server timezone must be Europe/Istanbul. Every 30 min from 00:01; 23:31 is the last attempt of the day.
+1,31 0-22 * * * /root/tta/deploy/cron-run.sh --not-last >> /root/tta/state/cron.log 2>&1
+1 23 * * * /root/tta/deploy/cron-run.sh --not-last >> /root/tta/state/cron.log 2>&1
+31 23 * * * /root/tta/deploy/cron-run.sh >> /root/tta/state/cron.log 2>&1

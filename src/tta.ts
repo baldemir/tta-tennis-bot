@@ -69,11 +69,18 @@ export function findUnoccupiedCourts(courts: Court[], events: CalendarEvent[], d
 
 export function buildReservationPayload(court: Court, slot: Slot) {
   if (!config.firstPlayerId || !config.secondPlayerId) throw new Error('Set TTA_FIRST_PLAYER_ID and TTA_SECOND_PLAYER_ID');
-  const lighting = court.features?.find(f => f.active && f.feature?.type === 'LIGHTING');
-  if (!lighting) throw new Error(`No active lighting feature returned for ${court.name}`);
-  if (!Number.isFinite(court.hourly_price) || !Number.isFinite(lighting.feature.price)) throw new Error('Invalid price returned by court API');
+  const findFeature = (type: string) => {
+    const match = court.features?.find(f => f.active && f.feature?.type === type);
+    if (!match) throw new Error(`No active ${type} feature returned for ${court.name}`);
+    if (!Number.isFinite(match.feature.price)) throw new Error(`Invalid ${type} price returned by court API`);
+    return match.feature;
+  };
+  if (!['HALF_HEATING', 'FULL_HEATING', 'NONE'].includes(config.heating)) throw new Error(`Invalid TTA_HEATING: ${config.heating}`);
+  // Order matches the website request: heating first, then lighting.
+  const features = [...(config.heating === 'NONE' ? [] : [findFeature(config.heating)]), findFeature('LIGHTING')];
+  if (!Number.isFinite(court.hourly_price)) throw new Error('Invalid price returned by court API');
   const [startMs, endMs] = slotRange(slot);
-  const asTurkeyOffset = (ms: number) => new Date(ms + 3 * 3600_000).toISOString().replace('Z', '+03:00');
+  const asTurkeyOffset = (ms: number) => new Date(ms + 3 * 3600_000).toISOString().replace('.000Z', '+03:00');
   return {
     resource_id: court.id,
     first_player_id: config.firstPlayerId,
@@ -83,16 +90,16 @@ export function buildReservationPayload(court: Court, slot: Slot) {
     branch_id: config.branchId,
     start_time: asTurkeyOffset(startMs),
     end_time: asTurkeyOffset(endMs),
-    price: court.hourly_price * (slot.durationMinutes / 60) + lighting.feature.price,
+    price: court.hourly_price * (slot.durationMinutes / 60) + features.reduce((sum, f) => sum + f.price, 0),
     is_free_reservation: false,
     resource_options: {
-      selected_features: [lighting.feature.id],
-      features_details: [{ feature_id: lighting.feature.id, feature_name: lighting.feature.name, feature_price: lighting.feature.price }],
+      selected_features: features.map(f => f.id),
+      features_details: features.map(f => ({ feature_id: f.id, feature_name: f.name, feature_price: f.price })),
     },
   };
 }
 
-/** Only HTTP 200 is considered successful, as requested. Never auto-retry a POST. */
+/** HTTP 200 or 201 counts as success (the API answers 201 with status CONFIRMED). Never auto-retry a POST. */
 export async function createReservation(court: Court, slot: Slot): Promise<void> {
   const accessToken = await getAccessToken();
   const payload = buildReservationPayload(court, slot);
@@ -105,7 +112,7 @@ export async function createReservation(court: Court, slot: Slot): Promise<void>
   });
   await saveReservationResponse(slot, payload, response);
   // Do not print the response body: it may contain personal information.
-  if (response.status !== 200) throw new Error(`Reservation not confirmed: HTTP ${response.status}. Check account before retrying.`);
+  if (response.status !== 200 && response.status !== 201) throw new Error(`Reservation not confirmed: HTTP ${response.status}. Check account before retrying.`);
 }
 
 /**
