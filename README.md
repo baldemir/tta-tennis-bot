@@ -44,6 +44,15 @@ Set `SLACK_WEBHOOK_URL` in `.env` (an incoming webhook; keep it secret, anyone w
 
 A Slack failure is logged but never stops a booking.
 
+## Telegram notifications
+
+Telegram gets only final results: ✅ booked, ⚠️ sent but not confirmed, and ❌ gave up for the day (no court, or a failed last attempt). Failures that retry in 30 minutes and dry runs stay Slack-only.
+
+1. In Telegram, message @BotFather, send `/newbot`, and copy the token into `TELEGRAM_BOT_TOKEN` in `.env`.
+2. The recipient opens the new bot and presses **Start** (a bot cannot message someone first).
+3. `npm run telegram-chat-id` prints `TELEGRAM_CHAT_ID=...`; add it to `.env`.
+4. `npm run telegram-test` sends a test message.
+
 ## Token refresh
 
 The bot refreshes its access token the same way the website does (`POST /auth/refresh`). The refresh token **rotates on every use**, so the current pair is stored in `state/tokens.json` (mode 600); `TTA_REFRESH_TOKEN` in `.env` is only the starting seed.

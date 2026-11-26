@@ -11,6 +11,9 @@ export const config = {
   secondPlayerId: process.env.TTA_SECOND_PLAYER_ID ?? '',
   dryRun: process.env.DRY_RUN !== 'false',
   slackWebhookUrl: process.env.SLACK_WEBHOOK_URL ?? '',
+  // Telegram bot (from @BotFather) and the numeric chat ID to message; see `npm run telegram-chat-id`.
+  telegramBotToken: process.env.TELEGRAM_BOT_TOKEN ?? '',
+  telegramChatId: process.env.TELEGRAM_CHAT_ID ?? '',
   timezone: 'Europe/Istanbul',
   // Daily attempts (Europe/Istanbul): 00:01, then every 30 minutes until 23:31. Later attempts only
   // run if no booking request was sent yet, e.g. when slots were not open or were all taken.

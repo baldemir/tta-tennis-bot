@@ -7,8 +7,18 @@
     "run": "tsx src/bot.ts",
     "dry-run": "DRY_RUN=true tsx src/bot.ts",
     "schedule": "tsx src/scheduler.ts",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "telegram-chat-id": "tsx src/telegram-setup.ts",
+    "telegram-test": "tsx src/telegram-setup.ts --test"
   },
-  "dependencies": {"dotenv": "^16.4.5", "node-cron": "^3.0.3"},
-  "devDependencies": {"@types/node": "^22.10.0", "@types/node-cron": "^3.0.11", "tsx": "^4.19.2", "typescript": "^5.7.2"}
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "node-cron": "^3.0.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/node-cron": "^3.0.11",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
 }

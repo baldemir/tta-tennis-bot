@@ -47,7 +47,7 @@ export async function runBot({ isLastAttempt = true } = {}) {
     if (!pick) {
       const message = `No indoor courts without calendar conflicts at ${config.startTimes.join(' or ')}.`;
       console.log(message);
-      if (isLastAttempt) await notify(`:x: TTA: no court booked for ${date}. ${message} Gave up for today.`);
+      if (isLastAttempt) await notify(`:x: TTA: no court booked for ${date}. ${message} Gave up for today.`, { telegram: true });
       return;
     }
     // Only the first choice is attempted, to avoid accidentally creating multiple reservations.
@@ -75,13 +75,13 @@ export async function runBot({ isLastAttempt = true } = {}) {
     await createReservation(court, slot);
     await writeFile(marker, JSON.stringify({ date, startTime, court: court.name, status: 'BOOKED', recordedAt: new Date().toISOString() }, null, 2));
     console.log(`HTTP 200/201: reservation submitted for ${court.name}. Check website for final booking/payment state.`);
-    await notify(`:white_check_mark: TTA: booked ${court.name} on ${date} ${startTime}, ${payload.price} TRY. Check the website for final booking/payment state.`);
+    await notify(`:white_check_mark: TTA: booked ${court.name} on ${date} ${startTime}, ${payload.price} TRY. Check the website for final booking/payment state.`, { telegram: true });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error('BOT FAILED:', message);
     process.exitCode = 1;
-    if (postSent) await notify(`:warning: TTA: booking request for ${date} was sent but not confirmed: ${message}. It may or may not have gone through. Check the website; no more attempts will be made for this date.`);
-    else await notify(`:x: TTA: run failed${date ? ` for ${date}` : ''}: ${message}.${isLastAttempt ? ' Gave up for today.' : ' Will retry in 30 minutes.'}`);
+    if (postSent) await notify(`:warning: TTA: booking request for ${date} was sent but not confirmed: ${message}. It may or may not have gone through. Check the website; no more attempts will be made for this date.`, { telegram: true });
+    else await notify(`:x: TTA: run failed${date ? ` for ${date}` : ''}: ${message}.${isLastAttempt ? ' Gave up for today.' : ' Will retry in 30 minutes.'}`, { telegram: isLastAttempt });
   } finally { running = false; }
 }
 
