@@ -9,7 +9,8 @@
     "schedule": "tsx src/scheduler.ts",
     "check": "tsc --noEmit",
     "telegram-chat-id": "tsx src/telegram-setup.ts",
-    "telegram-test": "tsx src/telegram-setup.ts --test"
+    "telegram-test": "tsx src/telegram-setup.ts --test",
+    "balance-check": "tsx src/balance-check.ts"
   },
   "dependencies": {
     "dotenv": "^16.4.5",

@@ -53,6 +53,10 @@ Telegram gets only final results: ✅ booked, ⚠️ sent but not confirmed, and
 3. `npm run telegram-chat-id` prints `TELEGRAM_CHAT_ID=...`; add it to `.env`.
 4. `npm run telegram-test` sends a test message.
 
+## Wallet balance check
+
+At 20:00 (4 hours before the 00:01 booking run) cron runs `src/balance-check.ts`. On nights before a booking day it reads the Bilkent wallet balance from `/auth/me` and the booking price from `/courts/`. If the balance is too low, or the check fails, it sends a ⚠️ to Slack and Telegram with the amount to top up. Otherwise it only logs. Test a date with `npm run balance-check -- --date YYYY-MM-DD`.
+
 ## Token refresh
 
 The bot refreshes its access token the same way the website does (`POST /auth/refresh`). The refresh token **rotates on every use**, so the current pair is stored in `state/tokens.json` (mode 600); `TTA_REFRESH_TOKEN` in `.env` is only the starting seed.

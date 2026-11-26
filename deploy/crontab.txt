@@ -2,3 +2,5 @@
 1,31 0-22 * * * /root/tta/deploy/cron-run.sh --not-last >> /root/tta/state/cron.log 2>&1
 1 23 * * * /root/tta/deploy/cron-run.sh --not-last >> /root/tta/state/cron.log 2>&1
 31 23 * * * /root/tta/deploy/cron-run.sh >> /root/tta/state/cron.log 2>&1
+# Wallet balance check 4 hours before the 00:01 booking run; Telegram warning if too low.
+0 20 * * * TTA_SCRIPT=src/balance-check.ts /root/tta/deploy/cron-run.sh >> /root/tta/state/cron.log 2>&1

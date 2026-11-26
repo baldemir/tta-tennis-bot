@@ -43,6 +43,14 @@ export async function fetchCalendarEvents(date: string): Promise<CalendarEvent[]
   return events;
 }
 
+/** Balance of the wallet for config.branchId, from /auth/me (the website reads it there too). */
+export async function fetchWalletBalance(): Promise<number> {
+  const response = await apiGet<{ data: { wallet_balances?: { branch_id: string; balance: number }[] } }>('/auth/me');
+  const wallet = response.data?.wallet_balances?.find(w => w.branch_id === config.branchId);
+  if (!wallet || !Number.isFinite(wallet.balance)) throw new Error('No wallet balance returned for this branch');
+  return wallet.balance;
+}
+
 export function slotRange(slot: Slot): [number, number] {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(slot.date) || !/^\d{2}:\d{2}$/.test(slot.startTime)) throw new Error('Invalid slot date/time');
   const [hour, minute] = slot.startTime.split(':').map(Number);
